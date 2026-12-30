@@ -1,0 +1,31 @@
+name: Publish survey
+on: workflow_dispatch
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Copy only the public participant page and its assets
+        run: |
+          set -eu
+          base=https://evanlim126-cell.github.io/vietnam-bright-spot
+          mkdir -p site/fonts
+          for file in index.html style.css app.js fonts/4.ttf fonts/5.ttf; do
+            curl --fail --silent --show-error --retry 3 "$base/$file?release=$GITHUB_RUN_ID" -o "site/$file"
+            test -s "site/$file"
+          done
+          grep -q 'People Elements' site/app.js
+          grep -q 'script.google.com/macros/s/' site/app.js
+          grep -q 'app.js' site/index.html
+          sed -i -E "s/app.js(\?v=[a-zA-Z0-9]+)?/app.js?v=$GITHUB_RUN_ID/g" site/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
